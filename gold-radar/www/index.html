@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>رادار الذهب</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--bd:#2a2e38;--tx:#e8e6df;--mu:#8b909c;--gold:#e0b44c;--up:#35c47c;--dn:#ef5b5b;--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.6;font-size:15px;overscroll-behavior-y:contain}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--bd);padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:8px}
+h1{font-size:18px;margin:0;color:var(--gold);flex:1}
+button{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:0 14px;min-height:44px;font:inherit;font-size:14px;touch-action:manipulation}
+button:active{background:var(--bd)}
+#ref{min-width:44px;font-size:20px;padding:0}
+#ref.spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(-360deg)}}
+main{padding:10px 10px calc(78px + var(--sb));max-width:640px;margin:auto;display:grid;gap:10px}
+.tab{display:none;gap:10px}.tab.on{display:grid}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px}
+.card h2{font-size:15px;margin:0 0 8px;color:var(--gold)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:#12141a;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;min-width:0}
+.kpi small{color:var(--mu);display:block;font-size:12px}
+.kpi b{font-size:18px}
+.kpi.w{grid-column:1/-1}
+.up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mu)}
+canvas{width:100%;height:260px;display:block;touch-action:pan-y}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.seg button{min-height:38px;font-size:13px}
+.seg button.on{background:#2a2410;border-color:var(--gold);color:var(--gold)}
+.chips{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--bd);border-radius:20px;padding:6px 14px;font-size:13px;background:#12141a}
+.chip input{display:none}
+.chip:has(input:checked){border-color:var(--gold);color:var(--gold);background:#2a2410}
+.crow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd);gap:8px}
+.crow:last-of-type{border:0}
+.crow .v{font-weight:700;white-space:nowrap}
+.ev{border-bottom:1px solid var(--bd);padding:10px 0}
+.ev:last-child{border:0}
+.tag{display:inline-block;background:#2a2410;color:var(--gold);border-radius:6px;padding:0 6px;font-size:11px;margin-left:4px}
+.news a{color:var(--tx);text-decoration:none}
+.news li{margin:10px 0;font-size:14px;line-height:1.5}
+ul{padding-right:18px;margin:6px 0}
+.note{font-size:12.5px;color:var(--mu)}
+.bar{height:10px;background:#12141a;border-radius:5px;position:relative;margin:8px 0}
+.bar i{position:absolute;top:0;bottom:0;border-radius:5px}
+input[type=range]{width:100%;height:36px;accent-color:var(--gold);margin:0 0 6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.warn{background:#2a1a10;border:1px solid #5a3a1a;color:#e6b97a;border-radius:10px;padding:8px 10px;font-size:12px}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#12141a;border-top:1px solid var(--bd);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:var(--sb)}
+nav button{border:0;border-radius:0;background:none;min-height:56px;font-size:11.5px;color:var(--mu);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.3}
+nav button span{font-size:20px}
+nav button.on{color:var(--gold)}
+@media(min-width:700px){.grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🟡 رادار الذهب</h1>
+  <button id="ref" aria-label="تحديث">⟳</button>
+</header>
+<main>
+  <div id="status" class="note">جارٍ التحميل…</div>
+
+  <section class="tab on" id="t-home">
+    <div class="card"><h2>الأسعار الآن</h2><div class="grid" id="kpis"></div></div>
+    <div class="card"><h2>حركة الذهب</h2>
+      <input type="hidden" id="range" value="180">
+      <div class="seg" id="seg"><button data-v="90">3 أشهر</button><button data-v="180" class="on">6 أشهر</button><button data-v="365">سنة</button></div>
+      <div class="chips"><label class="chip"><input type="checkbox" id="ovD">الدولار</label><label class="chip"><input type="checkbox" id="ovO">النفط</label><label class="chip"><input type="checkbox" id="ovY">العائد</label></div>
+      <canvas id="cv"></canvas>
+      <div class="note">النقاط الخضراء/الحمراء = أيام الحركات القوية</div></div>
+  </section>
+
+  <section class="tab" id="t-sig">
+    <div class="card"><h2>التوقعات والإشارة</h2><div id="fc"></div></div>
+    <div class="card"><h2>ما الذي يحرّك الذهب؟</h2><div id="corr"></div></div>
+    <div class="card"><h2>محاكاة سيناريو</h2><div id="sim"></div></div>
+  </section>
+
+  <section class="tab" id="t-ev">
+    <div class="card"><h2>الحركات القوية وأسبابها</h2><div id="events"></div></div>
+  </section>
+
+  <section class="tab" id="t-news">
+    <div class="card news"><h2>أخبار سياسية واقتصادية (24 ساعة)</h2><div id="news" class="note">جارٍ الجلب…</div></div>
+  </section>
+
+  <div class="warn">⚠️ التحليل إحصائي للمعرفة فقط وليس نصيحة استثمارية. الارتباط لا يعني السببية.</div>
+</main>
+<nav id="nav">
+  <button data-t="home" class="on"><span>📊</span>الرئيسية</button>
+  <button data-t="sig"><span>🎯</span>الإشارة</button>
+  <button data-t="ev"><span>⚡</span>الأسباب</button>
+  <button data-t="news"><span>📰</span>الأخبار</button>
+</nav>
+<script>
+"use strict";
+const SYMS={gold:'GC=F',dxy:'DX-Y.NYB',oil:'CL=F',tnx:'^TNX'};
+const PROX=[u=>'https://gold-radar-huliexcode.vercel.app/api/p?u='+encodeURIComponent(u),u=>'https://corsproxy.io/?'+encodeURIComponent(u),u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>u];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=(x,d=2)=>x==null||isNaN(x)?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pc=(x,d=2)=>x==null||isNaN(x)?'—':(x>0?'+':'')+fmt(x,d)+'%';
+const cls=x=>x>0?'up':x<0?'dn':'mu';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let D=null,demo=false,EV=[];
+
+/* ---------- جلب البيانات ---------- */
+async function getTxt(u){
+  for(const p of PROX){
+    try{const c=new AbortController();const t=setTimeout(()=>c.abort(),12000);
+      const r=await fetch(p(u),{signal:c.signal});clearTimeout(t);
+      if(r.ok)return await r.text();}catch(e){}
+  }
+  throw new Error('fetch failed');
+}
+async function yahoo(sym){
+  const u=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1d`;
+  const j=JSON.parse(await getTxt(u));const r=j.chart.result[0];
+  const cl=r.indicators.quote[0].close;const out=[];
+  r.timestamp.forEach((t,i)=>{if(cl[i]!=null)out.push([new Date(t*1000).toISOString().slice(0,10),cl[i]])});
+  return out;
+}
+async function fred(id){
+  const t=await getTxt(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`);
+  return t.trim().split('\n').slice(1).map(l=>l.split(',')).filter(a=>a[1]&&a[1]!=='.').map(a=>[a[0],+a[1]]);
+}
+function demoSeries(seed,start,vol,drift){
+  let s=seed,x=start;const out=[];const d=new Date();d.setDate(d.getDate()-730);
+  const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647};
+  for(let i=0;i<730;i++){d.setDate(d.getDate()+1);if(d.getDay()%6===0)continue;
+    x*=1+drift+vol*((rnd()+rnd()+rnd()-1.5)*1.15);out.push([d.toISOString().slice(0,10),x]);}
+  return out;
+}
+async function loadAll(){
+  $('status').textContent='جارٍ جلب البيانات…';
+  try{
+    const [gold,dxy,oil,tnx]=await Promise.all(Object.values(SYMS).map(yahoo));
+    let fed=[];try{fed=await fred('DFF')}catch(e){}
+    demo=false;D={gold,dxy,oil,tnx,fed};
+    try{localStorage.setItem('gr_cache',JSON.stringify({t:Date.now(),D}))}catch(e){}
+  }catch(e){
+    try{const c=JSON.parse(localStorage.getItem('gr_cache'));if(c){D=c.D;demo=false;$('status').textContent='⚠️ تعذّر التحديث، عرض آخر نسخة محفوظة';return}}catch(_){}
+    demo=true;
+    D={gold:demoSeries(7,2000,.009,.0004),dxy:demoSeries(11,103,.0035,0),oil:demoSeries(13,78,.018,0),tnx:demoSeries(17,4.2,.012,0),
+       fed:[['2024-01-01',5.33],['2024-09-19',4.83],['2024-12-19',4.33],['2025-09-18',4.1]]};
+  }
+}
+
+/* ---------- إحصاء ---------- */
+const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
+function corr(a,b){const ma=mean(a),mb=mean(b);let n=0,da=0,db=0;for(let i=0;i<a.length;i++){n+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)**2;db+=(b[i]-mb)**2}return n/Math.sqrt(da*db)}
+function ols(X,y){ // X: rows without intercept
+  const n=X.length,k=X[0].length+1;const A=Array.from({length:k},()=>Array(k+1).fill(0));
+  for(let r=0;r<n;r++){const row=[1,...X[r]];for(let i=0;i<k;i++){for(let j=0;j<k;j++)A[i][j]+=row[i]*row[j];A[i][k]+=row[i]*y[r]}}
+  for(let i=0;i<k;i++){let m=i;for(let r=i+1;r<k;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];
+    for(let r=0;r<k;r++)if(r!==i){const f=A[r][i]/A[i][i];for(let c=i;c<=k;c++)A[r][c]-=f*A[i][c]}}
+  const b=A.map((r,i)=>r[k]/r[i]);
+  const my=mean(y);let ssr=0,sst=0;for(let r=0;r<n;r++){const p=b[0]+X[r].reduce((s,x,i)=>s+x*b[i+1],0);ssr+=(y[r]-p)**2;sst+=(y[r]-my)**2}
+  return{b,r2:1-ssr/sst};
+}
+function align(){
+  const dates=D.gold.map(x=>x[0]);const ff=s=>{let j=0,last=null;return dates.map(d=>{while(j<s.length&&s[j][0]<=d){last=s[j][1];j++}return last})};
+  return{dates,gold:D.gold.map(x=>x[1]),dxy:ff(D.dxy),oil:ff(D.oil),tnx:ff(D.tnx),fed:ff(D.fed)};
+}
+function analyze(){
+  const A=align(),n=A.dates.length;
+  const ret=a=>a.map((x,i)=>i&&a[i-1]&&x?(x/a[i-1]-1)*100:null);
+  const R={gold:ret(A.gold),dxy:ret(A.dxy),oil:ret(A.oil),tnx:A.tnx.map((x,i)=>i&&x!=null&&A.tnx[i-1]!=null?(x-A.tnx[i-1])*100:null)}; // تغير العائد بنقاط الأساس
+  const idx=[];for(let i=1;i<n;i++)if(R.gold[i]!=null&&R.dxy[i]!=null&&R.oil[i]!=null&&R.tnx[i]!=null)idx.push(i);
+  const g=idx.map(i=>R.gold[i]);const sg=sd(g);
+  return{A,R,idx,sg,n};
+}
+
+/* ---------- العرض ---------- */
+function kpis(S){
+  const {A,R,n}=S,L=n-1;
+  const f=(k,l,d,u)=>`<div class="kpi"><small>${l}</small><b>${fmt(A[k][L],d)}${u||''}</b> <span class="${cls(R[k]&&R[k][L])}">${k==='tnx'?'':pc(R[k]&&R[k][L])}</span></div>`;
+  const fedNow=D.fed.length?D.fed[D.fed.length-1][1]:null;
+  $('kpis').innerHTML=f('gold','الذهب $/أونصة',2)+f('dxy','مؤشر الدولار',2)+f('oil','النفط WTI $',2)
+   +`<div class="kpi"><small>عائد سند 10 سنوات</small><b>${fmt(A.tnx[L],2)}%</b> <span class="${cls(R.tnx[L])}">${R.tnx[L]>0?'+':''}${fmt(R.tnx[L],1)} نقطة</span></div>`
+   +`<div class="kpi w"><small>الفائدة الفيدرالية</small><b>${fedNow!=null?fmt(fedNow,2)+'%':'—'}</b></div>`;
+}
+function chart(S){
+  const days=+$('range').value,{A,R,n}=S,s=Math.max(0,n-days);
+  const cv=$('cv'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+  const c=cv.getContext('2d');c.scale(dpr,dpr);c.clearRect(0,0,W,H);
+  const g=A.gold.slice(s);const mn=Math.min(...g),mx=Math.max(...g);
+  const X=i=>W-10-(i/(g.length-1))*(W-20),Y=v=>H-18-((v-mn)/(mx-mn))*(H-30);
+  c.strokeStyle='#2a2e38';c.fillStyle='#8b909c';c.font='11px sans-serif';c.lineWidth=1;
+  for(let k=0;k<4;k++){const v=mn+(mx-mn)*k/3,y=Y(v);c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke();c.fillText(fmt(v,0),2,y-2)}
+  const line=(arr,col)=>{c.strokeStyle=col;c.lineWidth=1.5;c.beginPath();arr.forEach((v,i)=>{i?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v))});c.stroke()};
+  const ov=(k,col)=>{const a=A[k].slice(s).map(v=>v==null?null:v);const f=a.find(v=>v!=null);const sc=a.map(v=>v==null?mn:mn+(v/f-.9)/.2*(mx-mn));c.setLineDash([4,3]);line(sc,col);c.setLineDash([])};
+  if($('ovD').checked)ov('dxy','#5aa9ff');if($('ovO').checked)ov('oil','#b07cff');if($('ovY').checked)ov('tnx','#ff9f5a');
+  line(g,'#e0b44c');
+  const thr=S.sg*1.5;
+  for(let i=s;i<n;i++){const r=R.gold[i];if(r!=null&&Math.abs(r)>thr){c.fillStyle=r>0?'#35c47c':'#ef5b5b';c.beginPath();c.arc(X(i-s),Y(A.gold[i]),3.5,0,7);c.fill()}}
+}
+function forecast(S){
+  const {A,R,idx,n,sg}=S,L=n-1,g=A.gold;
+  const ma=(a,k)=>mean(a.slice(-k));
+  const ma20=ma(g,20),ma50=ma(g,50),p=g[L];
+  let up=0,dn=0;for(let i=L-13;i<=L;i++){const d=g[i]-g[i-1];d>0?up+=d:dn-=d}const rsi=100-100/(1+up/(dn||1e-9));
+  const tr=(a,k)=>a[L]-a[L-k];
+  const sc=[],add=(v,t)=>sc.push([v,t]);
+  add(p>ma20?1:-1,p>ma20?'السعر فوق متوسط 20 يوماً':'السعر تحت متوسط 20 يوماً');
+  add(ma20>ma50?1:-1,ma20>ma50?'اتجاه متوسط المدى صاعد (MA20>MA50)':'اتجاه متوسط المدى هابط (MA20<MA50)');
+  add(rsi<30?1:rsi>70?-1:0,`مؤشر القوة النسبية RSI = ${fmt(rsi,0)}${rsi>70?' (تشبّع شراء)':rsi<30?' (تشبّع بيع)':''}`);
+  const dd=tr(A.dxy,5)/A.dxy[L-5]*100;add(dd<-.3?1:dd>.3?-1:0,`الدولار خلال 5 أيام ${pc(dd)}`);
+  const yy=tr(A.tnx,5);add(yy<-.05?1:yy>.05?-1:0,`عائد 10 سنوات خلال 5 أيام ${yy>0?'+':''}${fmt(yy*100,0)} نقطة أساس`);
+  const oo=tr(A.oil,5)/A.oil[L-5]*100;add(oo>3?.5:0,`النفط خلال 5 أيام ${pc(oo)}`);
+  const tot=sc.reduce((s,x)=>s+x[0],0),mx=sc.length-0.5;
+  const lab=tot>=2?['ميل صاعد','up']:tot<=-2?['ميل هابط','dn']:['محايد / عرضي','mu'];
+  const volD=sd(R.gold.slice(-20).filter(x=>x!=null)),volA=volD*Math.sqrt(252);
+  const lo=p*(1-volD/100),hi=p*(1+volD/100);
+  const X=idx.slice(-250).map(i=>[R.dxy[i],R.oil[i],R.tnx[i]]),y=idx.slice(-250).map(i=>R.gold[i]);
+  S.model=ols(X,y);
+  const pos=Math.max(0,Math.min(100,(tot/mx+1)*50));
+  $('fc').innerHTML=`
+   <div class="row"><b class="${lab[1]}" style="font-size:18px">${lab[0]}</b><span class="note">درجة الإشارة ${tot>0?'+':''}${tot} من ±${fmt(mx,1)}</span></div>
+   <div class="bar"><i style="left:0;right:0;background:linear-gradient(90deg,#ef5b5b,#555,#35c47c);opacity:.35"></i><i style="width:3px;background:#fff;left:calc(${pos}% - 1.5px)"></i></div>
+   <ul>${sc.map(s=>`<li class="${cls(s[0])}">${s[0]>0?'▲':s[0]<0?'▼':'●'} <span style="color:var(--tx)">${s[1]}</span></li>`).join('')}</ul>
+   <div class="grid"><div class="kpi"><small>التذبذب اليومي (20 يوماً)</small><b>${fmt(volD)}%</b></div><div class="kpi"><small>التذبذب السنوي</small><b>${fmt(volA,1)}%</b></div>
+   <div class="kpi"><small>نطاق الغد المتوقع (±1σ)</small><b style="font-size:14px">${fmt(lo,0)} – ${fmt(hi,0)}</b></div>
+   <div class="kpi"><small>قدرة العوامل على التفسير R²</small><b>${fmt(S.model.r2*100,0)}%</b></div></div>
+   <p class="note">الإشارة تجمع الزخم والعوامل الكلية. ثقتها متوسطة-منخفضة؛ استخدمها كاتجاه عام لا كتوقيت دخول.</p>`;
+}
+function sim(S){
+  const m=S.model.b;
+  $('sim').innerHTML=`<div class="note">حرّك العوامل لترى أثرها التقديري على الذهب (نموذج انحدار آخر سنة):</div>
+   <label>الدولار: <b id="vD">0%</b></label><input type="range" id="sD" min="-2" max="2" step=".1" value="0">
+   <label>النفط: <b id="vO">0%</b></label><input type="range" id="sO" min="-8" max="8" step=".5" value="0">
+   <label>عائد 10 سنوات: <b id="vY">0</b> نقطة</label><input type="range" id="sY" min="-15" max="15" step="1" value="0">
+   <div class="kpi"><small>الأثر المتوقع على الذهب</small><b id="vG">0%</b></div>`;
+  const up=()=>{const d=+$('sD').value,o=+$('sO').value,y=+$('sY').value;$('vD').textContent=d+'%';$('vO').textContent=o+'%';$('vY').textContent=y;
+    const e=m[1]*d+m[2]*o+m[3]*y;$('vG').textContent=pc(e);$('vG').className=cls(e)};
+  ['sD','sO','sY'].forEach(i=>$(i).oninput=up);up();
+}
+function corrs(S){
+  const {R,idx}=S,row=(k,l,n)=>{const a=idx.slice(-n).map(i=>R.gold[i]),b=idx.slice(-n).map(i=>R[k][i]);return corr(a,b)};
+  const names={dxy:'الدولار',oil:'النفط',tnx:'عائد السندات'};
+  const desc=c=>Math.abs(c)<.15?'علاقة ضعيفة حالياً':(c>0?'يتحركان معاً':'عكسية: ارتفاعه يضغط على الذهب');
+  const f=c=>`<span class="${c>0.15?'up':c<-0.15?'dn':'mu'}">${fmt(c,2)}</span>`;
+  $('corr').innerHTML=Object.keys(names).map(k=>{const a=row(k,0,60),b=row(k,0,250);return `<div class="crow"><div><b>${names[k]}</b><div class="note">${desc(b)}</div></div><div class="v">${f(a)} <span class="mu">/</span> ${f(b)}</div></div>`}).join('')+`<p class="note">الأرقام: 60 يوماً / سنة. من -1 إلى +1، والسالب = حركة عكسية.</p>`;
+}
+function events(S){
+  const {A,R,idx,sg,n}=S,thr=sg*1.5;
+  const list=idx.filter(i=>Math.abs(R.gold[i])>thr).slice(-10).reverse();
+  EV=list;
+  const fedChanges=[];for(let i=1;i<D.fed.length;i++)if(Math.abs(D.fed[i][1]-D.fed[i-1][1])>=.2)fedChanges.push(D.fed[i]);
+  const lastFed=fedChanges.length?fedChanges[fedChanges.length-1]:null;
+  $('events').innerHTML=`<div class="note">الحد: حركة تتجاوز ${fmt(thr)}% في اليوم (1.5 انحراف معياري).${lastFed?` آخر تغيير للفائدة: ${lastFed[0]} إلى ${fmt(lastFed[1],2)}%.`:''}</div>`+
+  list.map(i=>{
+    const d=A.dates[i],r=R.gold[i],why=[];
+    if(R.dxy[i]<-.3)why.push('تراجع الدولار');if(R.dxy[i]>.3)why.push('ارتفاع الدولار');
+    if(R.tnx[i]<-4)why.push('هبوط عوائد السندات (توقعات خفض الفائدة)');if(R.tnx[i]>4)why.push('صعود عوائد السندات');
+    if(R.oil[i]>2)why.push('قفزة النفط (توتر/تضخم)');if(R.oil[i]<-2)why.push('هبوط النفط');
+    const fc=fedChanges.find(f=>Math.abs((new Date(f[0])-new Date(d))/864e5)<=1);if(fc)why.push('قرار الفيدرالي');
+    const expl=r>0?(why.length?why.join(' + '):'غالباً طلب ملاذ آمن / خبر سياسي أو شراء بنوك مركزية'):(why.length?why.join(' + '):'جني أرباح أو خبر إيجابي للأسواق');
+    return `<div class="ev" data-d="${d}"><b>${d}</b> <b class="${cls(r)}">${pc(r)}</b>
+     <div class="note">دولار ${pc(R.dxy[i])} · نفط ${pc(R.oil[i])} · عائد ${R.tnx[i]>0?'+':''}${fmt(R.tnx[i],1)} نقطة</div>
+     <div>${r>0?'📈':'📉'} ${expl}</div><div class="news evn" id="n-${d}"></div></div>`}).join('');
+}
+
+/* ---------- الأخبار (GDELT) ---------- */
+const THEMES=[['حرب وتوترات',/war|strike|missile|attack|iran|israel|gaza|ukrain|russia|conflict|military|ceasefire|houthi/i],
+ ['الفائدة والفيدرالي',/\bfed\b|powell|rate cut|rate hike|interest rate|fomc|inflation|\bcpi\b|treasury yield/i],
+ ['تجارة ورسوم',/tariff|trade war|sanction|trade deal|embargo/i],['الدولار',/dollar|greenback|\bdxy\b/i],
+ ['النفط وأوبك',/\boil\b|opec|crude|brent/i],['بنوك مركزية',/central bank|gold reserve|buying gold|pboc/i]];
+const QUERY='(gold OR "Federal Reserve" OR war OR tariffs OR sanctions OR OPEC OR dollar OR inflation) sourcelang:english';
+const tag=t=>THEMES.filter(x=>x[1].test(t)).map(x=>`<span class="tag">${x[0]}</span>`).join('');
+async function gdelt(extra){
+  const u=`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(QUERY)}&mode=artlist&format=json&maxrecords=12&sort=hybridrel${extra}`;
+  const t=await getTxt(u);return JSON.parse(t).articles||[];
+}
+const li=a=>`<li><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><br>${tag(a.title)}<span class="note"> ${esc(a.domain||'')}</span></li>`;
+async function loadNews(){
+  try{const a=await gdelt('&timespan=24h');$('news').innerHTML=a.length?`<ul>${a.map(li).join('')}</ul>`:'لا أخبار حالياً';}
+  catch(e){$('news').textContent=demo?'وضع تجريبي: الأخبار غير متاحة.':'تعذّر جلب الأخبار الآن.'}
+}
+async function loadEventNews(){
+  if(demo)return;
+  const now=Date.now();
+  for(const i of EV.slice(0,5)){
+    const d=D&&document.querySelectorAll('.ev')[EV.indexOf(i)];if(!d)continue;
+    const day=d.dataset.d,age=(now-new Date(day))/864e5;if(age>85)continue;
+    const k=day.replace(/-/g,'');
+    await sleep(5500);
+    try{const a=(await gdelt(`&startdatetime=${k}000000&enddatetime=${k}235959`)).slice(0,4);
+      $('n-'+day).innerHTML=a.length?`<ul>${a.map(li).join('')}</ul>`:'';}catch(e){}
+  }
+}
+
+/* ---------- تشغيل ---------- */
+let S=null;
+async function run(){
+  $('ref').classList.add('spin');
+  await loadAll();
+  S=analyze();
+  if(demo)$('status').innerHTML='<span class="dn">⚠️ تعذّر الاتصال بمصادر البيانات — يعرض بيانات تجريبية فقط. جرّب التحديث لاحقاً.</span>';
+  else if(!$('status').textContent.includes('⚠️'))$('status').textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-SA')+' · يتجدد تلقائياً كل 15 دقيقة';
+  kpis(S);forecast(S);chart(S);sim(S);corrs(S);events(S);$('ref').classList.remove('spin');loadNews();loadEventNews();
+}
+$('ref').onclick=run;['ovD','ovO','ovY'].forEach(i=>$(i).onchange=()=>chart(S));
+$('seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('range').value=b.dataset.v;[...$('seg').children].forEach(x=>x.classList.toggle('on',x===b));S&&chart(S)};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;[...$('nav').children].forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id==='t-'+b.dataset.t));scrollTo(0,0);if(b.dataset.t==='home'&&S)chart(S)};
+addEventListener('resize',()=>S&&chart(S));
+run();setInterval(run,15*60*1000);
+</script>
+</body>
+</html>

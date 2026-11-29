@@ -1,0 +1,3 @@
+{"appId":"com.huliexcode.goldradar","appName":"رادار الذهب","webDir":"www",
+ "backgroundColor":"#0f1115",
+ "plugins":{"CapacitorHttp":{"enabled":true}}}
