@@ -54,6 +54,7 @@ nav button{border:0;border-radius:0;background:none;min-height:56px;font-size:11
 nav button span{font-size:20px}
 nav button.on{color:var(--gold)}
 @media(min-width:700px){.grid{grid-template-columns:repeat(3,1fr)}}
+.tag.up{color:#35c47c;border-color:#35c47c}.tag.dn{color:#ef5b5b;border-color:#ef5b5b}
 </style>
 </head>
 <body>
@@ -283,10 +284,38 @@ async function gdelt(extra){
   const u=`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(QUERY)}&mode=artlist&format=json&maxrecords=12&sort=hybridrel${extra}`;
   const t=await getTxt(u);return JSON.parse(t).articles||[];
 }
-const li=a=>`<li><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><br>${tag(a.title)}<span class="note"> ${esc(a.domain||'')}</span></li>`;
+const UPK=/war|strike|missile|attack|tension|conflict|escalat|sanction|tariff|rate cut|cuts rates|dovish|weak(er|ens)? dollar|dollar (falls|slips|drops|weakens)|inflation|safe.?haven|record high|central bank.{0,20}(buy|purchas)|haven|shutdown|recession|حرب|هجوم|توتر|تصعيد|عقوبات|رسوم|خفض (الفائدة|أسعار الفائدة)|تضخم|ملاذ|ركود|مستوى قياسي/i;
+const DNK=/rate hike|raise[sd]? rates|hawkish|strong(er)? dollar|dollar (rises|gains|jumps|climbs|surges)|yields? (rise|jump|climb|surge)|profit.?taking|sell.?off|gold (falls|drops|slips|slides|dips|retreats)|ceasefire|peace|truce|de.?escalat|easing tensions|strong (jobs|data)|رفع (الفائدة|أسعار الفائدة)|دولار (قوي|يرتفع)|ارتفاع الدولار|جني أرباح|هدنة|وقف إطلاق|تراجع (الذهب|أسعار الذهب)|انخفاض (الذهب|أسعار الذهب)|هبوط الذهب/i;
+const impact=t=>{const u=UPK.test(t),d=DNK.test(t);return u&&!d?'<span class="tag up">قد يدعم الذهب ▲</span>':d&&!u?'<span class="tag dn">قد يضغط على الذهب ▼</span>':u&&d?'<span class="tag">تأثير متعارض</span>':''};
+const li=a=>`<li><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><br>${impact(a.title)}${tag(a.title)}<span class="note"> ${esc(a.domain||'')}${a.t?' · '+esc(new Date(a.t).toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})):''}</span></li>`;
+function rss(txt,dom){
+  const x=new DOMParser().parseFromString(txt,'text/xml');
+  return [...x.querySelectorAll('item')].slice(0,25).map(i=>{
+    const g=n=>(i.querySelector(n)||{}).textContent||'';
+    const src=g('source');let title=g('title');
+    if(src&&title.endsWith(' - '+src))title=title.slice(0,-(src.length+3));
+    return{title:title.trim(),url:g('link'),domain:src||dom,t:Date.parse(g('pubDate'))||0};
+  }).filter(a=>a.title&&a.url);
+}
+const GN=(q,hl,gl,ce)=>`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=${hl}&gl=${gl}&ceid=${ce}`;
+async function newsSources(){
+  const jobs=[
+    getTxt(GN('gold price OR gold Fed OR gold dollar OR gold geopolitics when:1d','en-US','US','US:en')).then(t=>rss(t,'Google News')),
+    getTxt(GN('Federal Reserve OR tariffs OR sanctions OR war OR oil OPEC when:1d','en-US','US','US:en')).then(t=>rss(t,'Google News')),
+    getTxt(GN('أسعار الذهب when:1d','ar','SA','SA:ar')).then(t=>rss(t,'Google News')),
+    getTxt('https://query1.finance.yahoo.com/v1/finance/search?q=gold&newsCount=20&quotesCount=0').then(t=>(JSON.parse(t).news||[]).map(n=>({title:n.title,url:n.link,domain:n.publisher||'Yahoo Finance',t:(n.providerPublishTime||0)*1000})))
+  ];
+  const r=await Promise.allSettled(jobs);let all=[];r.forEach(x=>{if(x.status==='fulfilled')all=all.concat(x.value)});
+  try{all=all.concat((await gdelt('&timespan=24h')).map(a=>({title:a.title,url:a.url,domain:a.domain,t:0})))}catch(e){}
+  return all;
+}
 async function loadNews(){
-  try{const a=await gdelt('&timespan=24h');$('news').innerHTML=a.length?`<ul>${a.map(li).join('')}</ul>`:'لا أخبار حالياً';}
-  catch(e){$('news').textContent=demo?'وضع تجريبي: الأخبار غير متاحة.':'تعذّر جلب الأخبار الآن.'}
+  try{
+    const all=await newsSources();const seen=new Set(),out=[];
+    all.sort((a,b)=>(b.t||0)-(a.t||0)).forEach(a=>{const k=a.title.toLowerCase().replace(/[^a-z0-9؀-ۿ]/g,'').slice(0,50);if(!k||seen.has(k))return;seen.add(k);out.push(a)});
+    const rel=out.filter(a=>UPK.test(a.title)||DNK.test(a.title)||/gold|ذهب|fed|dollar|دولار|oil|نفط|inflation|tariff|rate/i.test(a.title)).slice(0,30);
+    $('news').innerHTML=rel.length?`<ul>${rel.map(li).join('')}</ul><p class="note">المصادر: Google News (إنجليزي وعربي) وYahoo Finance وGDELT. التصنيف ▲/▼ آلي بالكلمات المفتاحية وقد يخطئ.</p>`:'لا أخبار حالياً';
+  }catch(e){$('news').textContent=demo?'وضع تجريبي: الأخبار غير متاحة.':'تعذّر جلب الأخبار الآن.'}
 }
 async function loadEventNews(){
   if(demo)return;
