@@ -109,17 +109,23 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let D=null,demo=false,EV=[];
 
 /* ---------- جلب البيانات ---------- */
+const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const HDR={'User-Agent':'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36','Accept':'application/json,text/csv,text/plain,*/*','Accept-Language':'en-US,en;q=0.9'};
+let ERRS=[];
 async function getTxt(u){
-  for(const p of PROX){
-    try{const c=new AbortController();const t=setTimeout(()=>c.abort(),12000);
-      const r=await fetch(p(u),{signal:c.signal});clearTimeout(t);
-      if(r.ok)return await r.text();}catch(e){}
+  const list=NATIVE?[PROX[3],PROX[0],PROX[1],PROX[2]]:PROX;
+  const host=(u.match(/\/\/([^\/]+)/)||[])[1]||'?';
+  for(const p of list){
+    try{const c=new AbortController();const t=setTimeout(()=>c.abort(),NATIVE?15000:12000);
+      const r=await fetch(p(u),NATIVE?{signal:c.signal,headers:HDR}:{signal:c.signal});clearTimeout(t);
+      if(r.ok){const x=await r.text();if(x&&x.length>20)return x;ERRS.push(host+': فارغ');}
+      else ERRS.push(host+': '+r.status);}catch(e){ERRS.push(host+': '+String(e&&e.message||e).slice(0,30));}
   }
   throw new Error('fetch failed');
 }
 async function yahoo(sym){
-  const u=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1d`;
-  const j=JSON.parse(await getTxt(u));const r=j.chart.result[0];
+  const q=h=>`https://${h}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1d`;
+  let j;try{j=JSON.parse(await getTxt(q('query1')))}catch(e){j=JSON.parse(await getTxt(q('query2')))}const r=j.chart.result[0];
   const cl=r.indicators.quote[0].close;const out=[];
   r.timestamp.forEach((t,i)=>{if(cl[i]!=null)out.push([new Date(t*1000).toISOString().slice(0,10),cl[i]])});
   return out;
@@ -136,7 +142,7 @@ function demoSeries(seed,start,vol,drift){
   return out;
 }
 async function loadAll(){
-  $('status').textContent='جارٍ جلب البيانات…';
+  $('status').textContent='جارٍ جلب البيانات…';ERRS=[];
   try{
     const [gold,dxy,oil,tnx]=await Promise.all(Object.values(SYMS).map(yahoo));
     let fed=[];try{fed=await fred('DFF')}catch(e){}
@@ -301,7 +307,7 @@ async function run(){
   $('ref').classList.add('spin');
   await loadAll();
   S=analyze();
-  if(demo)$('status').innerHTML='<span class="dn">⚠️ تعذّر الاتصال بمصادر البيانات — يعرض بيانات تجريبية فقط. جرّب التحديث لاحقاً.</span>';
+  if(demo)$('status').innerHTML='<span class="dn">⚠️ تعذّر الاتصال بمصادر البيانات — يعرض بيانات تجريبية فقط. جرّب التحديث لاحقاً.</span><br><small class="note" dir="ltr">'+esc([...new Set(ERRS)].slice(0,4).join(' | '))+'</small>';
   else if(!$('status').textContent.includes('⚠️'))$('status').textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-SA')+' · يتجدد تلقائياً كل 15 دقيقة';
   kpis(S);forecast(S);chart(S);sim(S);corrs(S);events(S);$('ref').classList.remove('spin');loadNews();loadEventNews();
 }
