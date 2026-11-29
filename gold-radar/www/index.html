@@ -55,6 +55,7 @@ nav button span{font-size:20px}
 nav button.on{color:var(--gold)}
 @media(min-width:700px){.grid{grid-template-columns:repeat(3,1fr)}}
 .tag.up{color:#35c47c;border-color:#35c47c}.tag.dn{color:#ef5b5b;border-color:#ef5b5b}
+.sum{background:#1d1a10;border:1px solid #3a3118;border-radius:12px;padding:10px 12px;margin-bottom:12px}.sum p{margin:6px 0}.sum ul{margin:0 0 6px;padding-inline-start:18px}.sum li{font-size:13px;margin:2px 0}
 </style>
 </head>
 <body>
@@ -287,7 +288,7 @@ async function gdelt(extra){
 const UPK=/war|strike|missile|attack|tension|conflict|escalat|sanction|tariff|rate cut|cuts rates|dovish|weak(er|ens)? dollar|dollar (falls|slips|drops|weakens)|inflation|safe.?haven|record high|central bank.{0,20}(buy|purchas)|haven|shutdown|recession|حرب|هجوم|توتر|تصعيد|عقوبات|رسوم|خفض (الفائدة|أسعار الفائدة)|تضخم|ملاذ|ركود|مستوى قياسي/i;
 const DNK=/rate hike|raise[sd]? rates|hawkish|strong(er)? dollar|dollar (rises|gains|jumps|climbs|surges)|yields? (rise|jump|climb|surge)|profit.?taking|sell.?off|gold (falls|drops|slips|slides|dips|retreats)|ceasefire|peace|truce|de.?escalat|easing tensions|strong (jobs|data)|رفع (الفائدة|أسعار الفائدة)|دولار (قوي|يرتفع)|ارتفاع الدولار|جني أرباح|هدنة|وقف إطلاق|تراجع (الذهب|أسعار الذهب)|انخفاض (الذهب|أسعار الذهب)|هبوط الذهب/i;
 const impact=t=>{const u=UPK.test(t),d=DNK.test(t);return u&&!d?'<span class="tag up">قد يدعم الذهب ▲</span>':d&&!u?'<span class="tag dn">قد يضغط على الذهب ▼</span>':u&&d?'<span class="tag">تأثير متعارض</span>':''};
-const li=a=>`<li><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><br>${impact(a.title)}${tag(a.title)}<span class="note"> ${esc(a.domain||'')}${a.t?' · '+esc(new Date(a.t).toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})):''}</span></li>`;
+const li=a=>`<li><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.ar||a.title)}</a><br>${impact(a.title)}${tag(a.title)}<span class="note"> ${esc(a.domain||'')}${a.t?' · '+esc(new Date(a.t).toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})):''}</span></li>`;
 function rss(txt,dom){
   const x=new DOMParser().parseFromString(txt,'text/xml');
   return [...x.querySelectorAll('item')].slice(0,25).map(i=>{
@@ -309,12 +310,44 @@ async function newsSources(){
   try{all=all.concat((await gdelt('&timespan=24h')).map(a=>({title:a.title,url:a.url,domain:a.domain,t:0})))}catch(e){}
   return all;
 }
+const isAr=t=>/[؀-ۿ]/.test(t);
+async function translateNews(list){
+  const en=list.filter(a=>!isAr(a.title)).slice(0,22);if(!en.length)return;
+  try{
+    const q=en.map(a=>a.title.replace(/\s+/g,' ')).join('\n');
+    const t=await getTxt('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q='+encodeURIComponent(q));
+    const segs=JSON.parse(t)[0].map(x=>x[0]).join('').split('\n').map(x=>x.trim());
+    if(segs.length===en.length)en.forEach((a,i)=>{if(segs[i])a.ar=segs[i]});
+  }catch(e){}
+}
+function lastChg(arr){if(!arr||arr.length<2)return null;const a=arr[arr.length-1][1],b=arr[arr.length-2][1];return{v:a,p:(a/b-1)*100,d:a-b}}
+function summarize(list){
+  if(!list.length)return '';
+  const up=list.filter(a=>{const u=UPK.test(a.title),d=DNK.test(a.title);return u&&!d}),dn=list.filter(a=>{const u=UPK.test(a.title),d=DNK.test(a.title);return d&&!u});
+  const neu=list.length-up.length-dn.length;
+  const bias=up.length>dn.length*1.3?'يميل لدعم الذهب ▲':dn.length>up.length*1.3?'يميل للضغط على الذهب ▼':'متوازن بين الدعم والضغط';
+  const th={};list.forEach(a=>THEMES.forEach(x=>{if(x[1].test(a.title))th[x[0]]=(th[x[0]]||0)+1}));
+  const top=Object.entries(th).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]+' ('+x[1]+')');
+  let mk='';try{const g=lastChg(D.gold),d=lastChg(D.dxy),o=lastChg(D.oil),y=lastChg(D.tnx);
+    const f=(n,c,u)=>c?`${n} ${c.p>=0?'+':''}${fmt(c.p)}%`:'';
+    mk=[f('الذهب',g),f('مؤشر الدولار',d),f('النفط',o),y?`عائد 10 سنوات ${fmt(y.v)}%`:''].filter(Boolean).join(' · ')}catch(e){}
+  const ln=(arr)=>arr.slice(0,3).map(a=>`<li>${esc(a.ar||a.title)}</li>`).join('');
+  return `<div class="sum"><b>🧭 خلاصة الأخبار</b>
+  <p>من ${list.length} خبرًا: <span class="up">${up.length} داعمة ▲</span> · <span class="dn">${dn.length} ضاغطة ▼</span> · ${neu} محايدة. <b>الميل العام: ${bias}.</b></p>
+  ${mk?`<p class="note">السوق الآن: ${mk}</p>`:''}
+  ${top.length?`<p>أبرز المحاور: ${top.join('، ')}.</p>`:''}
+  ${up.length?`<p class="up">أهم ما قد يدعم الذهب:</p><ul>${ln(up)}</ul>`:''}
+  ${dn.length?`<p class="dn">أهم ما قد يضغط عليه:</p><ul>${ln(dn)}</ul>`:''}
+  <p class="note">خلاصة آلية من العناوين وليست توصية استثمارية.</p></div>`;
+}
 async function loadNews(){
   try{
     const all=await newsSources();const seen=new Set(),out=[];
     all.sort((a,b)=>(b.t||0)-(a.t||0)).forEach(a=>{const k=a.title.toLowerCase().replace(/[^a-z0-9؀-ۿ]/g,'').slice(0,50);if(!k||seen.has(k))return;seen.add(k);out.push(a)});
     const rel=out.filter(a=>UPK.test(a.title)||DNK.test(a.title)||/gold|ذهب|fed|dollar|دولار|oil|نفط|inflation|tariff|rate/i.test(a.title)).slice(0,30);
-    $('news').innerHTML=rel.length?`<ul>${rel.map(li).join('')}</ul><p class="note">المصادر: Google News (إنجليزي وعربي) وYahoo Finance وGDELT. التصنيف ▲/▼ آلي بالكلمات المفتاحية وقد يخطئ.</p>`:'لا أخبار حالياً';
+    await translateNews(rel);
+    const sm=summarize(rel);
+    $('news').innerHTML=rel.length?`${sm}<ul>${rel.map(li).join('')}</ul><p class="note">المصادر: Google News (إنجليزي وعربي) وYahoo Finance وGDELT. العناوين الإنجليزية تُترجم آليًا. التصنيف ▲/▼ والخلاصة آليان بالكلمات المفتاحية وقد يخطئان.</p>`:'لا أخبار حالياً';
   }catch(e){$('news').textContent=demo?'وضع تجريبي: الأخبار غير متاحة.':'تعذّر جلب الأخبار الآن.'}
 }
 async function loadEventNews(){
